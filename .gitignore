@@ -1,0 +1,32 @@
+﻿# Gradle
+.gradle/
+build/
+**/build/
+
+# Android local configuration
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Secrets and credentials
+.env
+.env.*
+secrets.properties
+*.jks
+*.keystore
+
+# Node.js
+node_modules/
+
+# Development backups
+_backup_*/
+**/_backup_*/
+
+# Personal image
+FB_IMG_1743920823475.jpg
+
+# Operating system
+.DS_Store
+Thumbs.db
