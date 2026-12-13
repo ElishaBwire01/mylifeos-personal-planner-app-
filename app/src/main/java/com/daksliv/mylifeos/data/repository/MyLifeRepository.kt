@@ -36,10 +36,23 @@ class MyLifeRepository(private val db: AppDatabase, private val appContext: Cont
         db.scheduledActivityDao().delete(a)
     }
 
+    fun activityHistory(id: Long) = db.activityLogDao().observeForActivity(id)
+
     suspend fun setStatus(id: Long, status: String) {
-        db.scheduledActivityDao().setStatus(id, status)
-        val a = db.scheduledActivityDao().getByIdOnce(id)
-        if (a != null) ReminderScheduler.syncActivity(appContext, db, a)
+        val before = db.scheduledActivityDao().getByIdOnce(id) ?: return
+        val oldStatus = before.status
+        val now = System.currentTimeMillis()
+        val originalDate = if (before.originalDate.isEmpty()) before.date else before.originalDate
+        val originalStart = if (before.originalStartMinutes < 0) before.startMinutes else before.originalStartMinutes
+        val originalEnd = if (before.originalEndMinutes < 0) before.endMinutes else before.originalEndMinutes
+        val startedAt = if (before.startedAtMillis == 0L && status != "PENDING" && oldStatus == "PENDING") now else before.startedAtMillis
+        val completedAt = if (status == "COMPLETED") now else before.completedAtMillis
+        val updated = before.copy(status = status, startedAtMillis = startedAt, completedAtMillis = completedAt, originalDate = originalDate, originalStartMinutes = originalStart, originalEndMinutes = originalEnd)
+        db.scheduledActivityDao().update(updated)
+        if (oldStatus != status) {
+            db.activityLogDao().insert(com.daksliv.mylifeos.data.entities.ActivityLog(activityId = id, fromStatus = oldStatus, toStatus = status, atMillis = now, note = ""))
+        }
+        ReminderScheduler.syncActivity(appContext, db, updated)
     }
 
     suspend fun ensureSeeded() {

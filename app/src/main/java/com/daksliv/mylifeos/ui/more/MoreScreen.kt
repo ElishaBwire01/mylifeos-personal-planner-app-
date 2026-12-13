@@ -1,6 +1,8 @@
 package com.daksliv.mylifeos.ui.more
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -17,9 +19,11 @@ fun MoreScreen(
     onOpenTasks: () -> Unit,
     onOpenHabits: () -> Unit,
     onOpenGoals: () -> Unit,
-    onOpenProjects: () -> Unit
+    onOpenProjects: () -> Unit,
+    onOpenCoach: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Icon(Icons.Default.ChevronRight, contentDescription = null)
         Spacer(Modifier.height(16.dp))
 
@@ -27,9 +31,10 @@ fun MoreScreen(
         MoreItem(Icons.Default.Repeat, "Habits", "Daily routines and streaks", onOpenHabits)
         MoreItem(Icons.Default.Flag, "Goals", "Long-term ambitions with progress", onOpenGoals)
         MoreItem(Icons.Default.Folder, "Projects", "Active work areas", onOpenProjects)
+        MoreItem(Icons.Default.Person, "Coach", "Evidence-based daily guidance", onOpenCoach)
         MoreItem(Icons.Default.Alarm, "Alarms", "Real alarm clock with sound and snooze", onOpenAlarms)
         MoreItem(Icons.Default.Book, "Diary", "Private daily reflections", onOpenDiary)
-        MoreItem(Icons.Default.Settings, "Settings", "Coming in Block 7") { }
+        MoreItem(Icons.Default.Settings, "Settings", "Backup, privacy and data", onOpenSettings)
     }
 }
 

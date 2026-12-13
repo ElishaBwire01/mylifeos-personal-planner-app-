@@ -42,5 +42,12 @@ data class ScheduledActivity(
     val nagIfPending: Boolean = true,
     val remindersMuted: Boolean = false,
     val soundUri: String = "",
-    val snoozeMinutes: Int = 5
+    val snoozeMinutes: Int = 5,
+
+    // Phase B: response tracking + reschedule history
+    val startedAtMillis: Long = 0L,
+    val completedAtMillis: Long = 0L,
+    val originalDate: String = "",
+    val originalStartMinutes: Int = -1,
+    val originalEndMinutes: Int = -1
 )

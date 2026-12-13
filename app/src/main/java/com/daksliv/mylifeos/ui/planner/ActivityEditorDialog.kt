@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daksliv.mylifeos.data.entities.ScheduledActivity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,11 +31,13 @@ fun ActivityEditorDialog(
     onNewCategory: ((String) -> Unit)? = null,
     initial: ScheduledActivity?,
     categories: List<Pair<Long, String>>,
+    defaultDate: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
     onDismiss: () -> Unit,
     onSave: (ScheduledActivity) -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title ?: "") }
+    var date by remember { mutableStateOf(initial?.date ?: defaultDate) }
     var selectedCat by remember {
         mutableStateOf(initial?.categoryId ?: categories.firstOrNull()?.first ?: 0L)
     }
@@ -47,6 +55,7 @@ fun ActivityEditorDialog(
 
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -63,12 +72,12 @@ fun ActivityEditorDialog(
 
     val buildActivity = {
         (initial ?: ScheduledActivity(
-            title = "", categoryId = selectedCat, date = "",
-            startMinutes = startMinutes, endMinutes = endMinutes
+            title = "", categoryId = selectedCat,
+            date = date, startMinutes = startMinutes, endMinutes = endMinutes
         )).copy(
             title = title.trim(),
             categoryId = selectedCat,
-            startMinutes = startMinutes,
+            date = date, startMinutes = startMinutes,
             endMinutes = endMinutes,
             alarmAtStart = alarmAtStart,
             alarmAtEnd = alarmAtEnd,
@@ -166,6 +175,22 @@ fun ActivityEditorDialog(
                             TextButton(onClick = { showCustomCatDialog = false }) { Text("Cancel") }
                         }
                     )
+                }
+
+                // Date picker chip
+                OutlinedCard(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Date", style = MaterialTheme.typography.labelSmall)
+                            Text(date, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
 
                 // Start / End time cards
@@ -278,6 +303,27 @@ fun ActivityEditorDialog(
             onDismiss = { showEndPicker = false },
             onConfirm = { picked -> endMinutes = picked; showEndPicker = false }
         )
+    }
+    if (showDatePicker) {
+        val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+        val initialMillis = remember(date) {
+            try { dateFmt.parse(date)?.time ?: System.currentTimeMillis() } catch (e: Exception) { System.currentTimeMillis() }
+        }
+        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let {
+                        date = dateFmt.format(Date(it))
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+        ) {
+            DatePicker(state = dateState)
+        }
     }
 }
 

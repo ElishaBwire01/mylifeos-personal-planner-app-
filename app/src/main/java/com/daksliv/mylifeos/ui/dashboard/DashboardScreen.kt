@@ -30,7 +30,13 @@ fun DashboardScreen(vm: DashboardViewModel) {
     var editing by remember { mutableStateOf<ScheduledActivity?>(null) }
     var statusPicker by remember { mutableStateOf<ScheduledActivity?>(null) }
 
-    val today = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+    val selectedDate by vm.selectedDate.collectAsState()
+val isoFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+val displayFmt = remember { SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()) }
+val todayIso = remember { isoFmt.format(Date()) }
+val isToday = selectedDate == todayIso
+val selectedDateObj = remember(selectedDate) { isoFmt.parse(selectedDate) ?: Date() }
+val today = displayFmt.format(selectedDateObj)
     val completed = activities.count { it.status == "COMPLETED" }
     val total = activities.size
     val pct = if (total == 0) 0 else (100 * completed / total)
@@ -70,7 +76,8 @@ fun DashboardScreen(vm: DashboardViewModel) {
                 }
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text("Today's progress", style = MaterialTheme.typography.titleMedium)
+                    val progressLabel = if (isToday) "Today's progress" else "Progress for " + displayFmt.format(selectedDateObj)
+                    Text(progressLabel, style = MaterialTheme.typography.titleMedium)
                     Text("$completed of $total activities completed",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -83,7 +90,8 @@ fun DashboardScreen(vm: DashboardViewModel) {
         if (activities.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Today hasn't been planned yet.",
+                    val emptyLabel = if (isToday) "Today hasn't been planned yet." else "This day hasn't been planned yet."
+                    Text(emptyLabel,
                         style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text("Load your weekly programme and roll over unfinished tasks from yesterday.",
@@ -94,7 +102,8 @@ fun DashboardScreen(vm: DashboardViewModel) {
                 }
             }
         } else {
-            Text("Today's timeline", style = MaterialTheme.typography.titleMedium,
+            val timelineLabel = if (isToday) "Today's timeline" else "Timeline for " + displayFmt.format(selectedDateObj)
+            Text(timelineLabel, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,8 +205,9 @@ private fun StatusOption(label: String, value: String, current: String, onPick: 
         onClick = { onPick(value) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
+        val display = if (selected) "[x] " + label else label
         Text(
-            text = if (selected) "$label  âœ“" else label,
+            display,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
     }

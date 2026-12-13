@@ -14,6 +14,9 @@ class CalendarRepository(private val db: AppDatabase, private val appContext: Co
     fun observeRange(from: String, to: String): Flow<List<CalendarEvent>> =
         db.calendarEventDao().observeRange(from, to)
 
+    fun observeScheduledRange(from: String, to: String): Flow<List<com.daksliv.mylifeos.data.entities.ScheduledActivity>> =
+        db.scheduledActivityDao().observeScheduledRange(from, to)
+
     suspend fun getForDate(date: String): List<CalendarEvent> =
         db.calendarEventDao().getForDate(date)
 

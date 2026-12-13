@@ -23,9 +23,10 @@ import com.daksliv.mylifeos.data.entities.*
         DiaryEntry::class,
         Task::class,
         Habit::class,
-        HabitCompletion::class
+        HabitCompletion::class,
+        ActivityLog::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,8 +42,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun calendarEventDao(): CalendarEventDao
     abstract fun diaryEntryDao(): DiaryEntryDao
+    abstract fun analyticsDao(): AnalyticsDao
     abstract fun taskDao(): TaskDao
     abstract fun habitDao(): HabitDao
+    abstract fun activityLogDao(): ActivityLogDao
 
     companion object {
         val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -188,6 +191,19 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("DELETE FROM activity_category WHERE id NOT IN (SELECT MIN(id) FROM activity_category GROUP BY name)")
                 database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_activity_category_name ON activity_category(name)")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE scheduled_activity ADD COLUMN startedAtMillis INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE scheduled_activity ADD COLUMN completedAtMillis INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE scheduled_activity ADD COLUMN originalDate TEXT NOT NULL DEFAULT ''")
+                database.execSQL("ALTER TABLE scheduled_activity ADD COLUMN originalStartMinutes INTEGER NOT NULL DEFAULT -1")
+                database.execSQL("ALTER TABLE scheduled_activity ADD COLUMN originalEndMinutes INTEGER NOT NULL DEFAULT -1")
+                database.execSQL("CREATE TABLE IF NOT EXISTS activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, activityId INTEGER NOT NULL, fromStatus TEXT NOT NULL, toStatus TEXT NOT NULL, atMillis INTEGER NOT NULL, note TEXT NOT NULL, FOREIGN KEY(activityId) REFERENCES scheduled_activity(id) ON DELETE CASCADE)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_activity_log_activityId ON activity_log(activityId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_activity_log_atMillis ON activity_log(atMillis)")
             }
         }
     }

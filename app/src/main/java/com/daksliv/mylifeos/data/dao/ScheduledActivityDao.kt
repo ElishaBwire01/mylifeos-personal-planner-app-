@@ -9,6 +9,9 @@ interface ScheduledActivityDao {
     @Query("SELECT * FROM scheduled_activity WHERE date = :date ORDER BY startMinutes")
     fun observeForDate(date: String): Flow<List<ScheduledActivity>>
 
+    @Query("SELECT * FROM scheduled_activity WHERE date BETWEEN :from AND :to ORDER BY date, startMinutes")
+    fun observeScheduledRange(from: String, to: String): Flow<List<ScheduledActivity>>
+
     @Query("SELECT * FROM scheduled_activity WHERE date = :date ORDER BY startMinutes")
     suspend fun getForDate(date: String): List<ScheduledActivity>
 

@@ -1,11 +1,9 @@
 package com.daksliv.mylifeos.ui.calendar
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -14,15 +12,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.daksliv.mylifeos.data.entities.CalendarEvent
+import com.daksliv.mylifeos.data.entities.ScheduledActivity
+import com.daksliv.mylifeos.ui.planner.ActivityEditorDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -34,6 +31,7 @@ private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 @Composable
 fun CalendarScreen(vm: CalendarViewModel) {
     LaunchedEffect(Unit) { vm.ensureMaterialized() }
+
     val month by vm.visibleMonth.collectAsState()
     val selectedDate by vm.selectedDate.collectAsState()
     val monthEvents by vm.monthEvents.collectAsState()
@@ -41,6 +39,7 @@ fun CalendarScreen(vm: CalendarViewModel) {
 
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CalendarEvent?>(null) }
+    var editingActivity by remember { mutableStateOf<ScheduledActivity?>(null) }
 
     val monthEventsByDate = remember(monthEvents) { monthEvents.groupBy { it.date } }
     val gridDates = remember(month) { gridDatesFor(month) }
@@ -69,9 +68,7 @@ fun CalendarScreen(vm: CalendarViewModel) {
                     Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
                 }
             }
-
             Spacer(Modifier.height(8.dp))
-
             Row(modifier = Modifier.fillMaxWidth()) {
                 listOf("S","M","T","W","T","F","S").forEach { d ->
                     Text(d, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
@@ -79,7 +76,6 @@ fun CalendarScreen(vm: CalendarViewModel) {
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
             }
-
             Spacer(Modifier.height(4.dp))
 
             val primaryColor = MaterialTheme.colorScheme.primary
@@ -87,8 +83,6 @@ fun CalendarScreen(vm: CalendarViewModel) {
             val onPrimary = MaterialTheme.colorScheme.onPrimary
             val onSurface = MaterialTheme.colorScheme.onSurface
 
-            // Plain Column of Rows \u2014 6 weeks x 7 days. No LazyGrid (42 fixed cells,
-            // eager composition is fine, LazyGrid adds GPU overhead on weak devices).
             Column(modifier = Modifier.fillMaxWidth()) {
                 for (week in 0 until 6) {
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -100,7 +94,6 @@ fun CalendarScreen(vm: CalendarViewModel) {
                                 val isToday = cellIso == todayIso
                                 val isSelected = cellIso == selectedDate
                                 val hasEvents = monthEventsByDate[cellIso]?.isNotEmpty() == true
-
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -162,16 +155,31 @@ fun CalendarScreen(vm: CalendarViewModel) {
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(dayEvents, key = { it.id }) { e ->
-                        Card(modifier = Modifier.fillMaxWidth(), onClick = { editing = e; showEditor = true }) {
+                    items(dayEvents, key = { (if (it.isActivity) "a_" else "e_") + it.id }) { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                if (item.isActivity) item.activity?.let { editingActivity = it }
+                                else { item.event?.let { editing = it; showEditor = true } }
+                            }
+                        ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(e.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                    Text(formatEventTime(e.startMinutes) + " - " + formatEventTime(e.endMinutes),
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (item.isActivity) {
+                                            Text("\u2022 ", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Text(formatEventTime(item.startMinutes) + " - " + formatEventTime(item.endMinutes),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                                    if (e.location.isNotBlank()) {
-                                        Text(e.location, style = MaterialTheme.typography.labelSmall,
+                                    if (item.isActivity && item.status.isNotEmpty()) {
+                                        Text("Status: " + item.status,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    } else if (item.location.isNotBlank()) {
+                                        Text(item.location, style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                                     }
                                 }
@@ -191,6 +199,16 @@ fun CalendarScreen(vm: CalendarViewModel) {
             onDismiss = { showEditor = false },
             onSave = { e -> vm.save(e); showEditor = false },
             onDelete = editing?.let { e -> { vm.delete(e); showEditor = false } }
+        )
+    }
+
+    editingActivity?.let { act ->
+        ActivityEditorDialog(
+            initial = act,
+            categories = emptyList(),
+            defaultDate = act.date,
+            onDismiss = { editingActivity = null },
+            onSave = { editingActivity = null }
         )
     }
 }

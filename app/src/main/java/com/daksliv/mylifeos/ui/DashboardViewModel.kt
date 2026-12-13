@@ -49,6 +49,8 @@ class DashboardViewModel(
 
     fun clearPlanResult() { _planResult.value = null }
 
+    fun setSelectedDate(iso: String) { _selectedDate.value = iso }
+
     fun addActivity(a: ScheduledActivity) {
         viewModelScope.launch { repo.addActivity(a) }
     }

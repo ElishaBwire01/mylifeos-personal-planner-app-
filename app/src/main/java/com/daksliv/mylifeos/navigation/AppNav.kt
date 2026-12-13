@@ -12,6 +12,12 @@ import com.daksliv.mylifeos.ui.*
 import com.daksliv.mylifeos.ui.alarms.AlarmsScreen
 import com.daksliv.mylifeos.ui.calendar.CalendarScreen
 import com.daksliv.mylifeos.ui.calendar.CalendarViewModel
+import com.daksliv.mylifeos.ui.analytics.AnalyticsScreen
+import com.daksliv.mylifeos.ui.analytics.AnalyticsViewModel
+import com.daksliv.mylifeos.ui.coach.CoachScreen
+import com.daksliv.mylifeos.ui.coach.CoachViewModel
+import com.daksliv.mylifeos.ui.settings.SettingsScreen
+import com.daksliv.mylifeos.ui.settings.SettingsViewModel
 import com.daksliv.mylifeos.ui.dashboard.DashboardScreen
 import com.daksliv.mylifeos.ui.diary.DiaryScreen
 import com.daksliv.mylifeos.ui.diary.DiaryViewModel
@@ -21,6 +27,8 @@ import com.daksliv.mylifeos.ui.habits.HabitsScreen
 import com.daksliv.mylifeos.ui.habits.HabitViewModel
 import com.daksliv.mylifeos.ui.more.MoreScreen
 import com.daksliv.mylifeos.ui.planner.MyDayScreen
+import com.daksliv.mylifeos.ui.planner.TaskHistoryScreen
+import com.daksliv.mylifeos.ui.planner.TaskHistoryViewModel
 import com.daksliv.mylifeos.ui.progress.ProgressScreen
 import com.daksliv.mylifeos.ui.progress.ProgressViewModel
 import com.daksliv.mylifeos.ui.projects.ProjectsScreen
@@ -47,7 +55,10 @@ fun AppNav(
     habitVm: HabitViewModel,
     goalVm: GoalViewModel,
     projectVm: ProjectViewModel,
-    progressVm: ProgressViewModel
+    progressVm: ProgressViewModel,
+    analyticsVm: AnalyticsViewModel,
+    coachVm: CoachViewModel,
+    settingsVm: SettingsViewModel
 ) {
     val nav = rememberNavController()
     val items = listOf(Dest.Home, Dest.Calendar, Dest.MyDay, Dest.Progress, Dest.More)
@@ -74,8 +85,12 @@ fun AppNav(
         ) {
             composable(Dest.Home.route) { DashboardScreen(vm) }
             composable(Dest.Calendar.route) { CalendarScreen(calendarVm) }
-            composable(Dest.MyDay.route) { MyDayScreen(vm) }
-            composable(Dest.Progress.route) { ProgressScreen(progressVm) }
+            composable(Dest.MyDay.route) { MyDayScreen(vm, onOpenHistory = { id -> nav.navigate("taskhistory/" + id) }) }
+            composable(Dest.Progress.route) {
+                var showAnalytics by remember { mutableStateOf(false) }
+                if (showAnalytics) AnalyticsScreen(analyticsVm)
+                else ProgressScreen(progressVm, onOpenAnalytics = { showAnalytics = true })
+            }
             composable(Dest.More.route) {
                 MoreScreen(
                     onOpenAlarms = { nav.navigate("alarms") },
@@ -83,7 +98,9 @@ fun AppNav(
                     onOpenTasks = { nav.navigate("tasks") },
                     onOpenHabits = { nav.navigate("habits") },
                     onOpenGoals = { nav.navigate("goals") },
-                    onOpenProjects = { nav.navigate("projects") }
+                    onOpenProjects = { nav.navigate("projects") },
+                    onOpenCoach = { nav.navigate("coach") },
+                    onOpenSettings = { nav.navigate("settings") }
                 )
             }
             composable("alarms") {
@@ -91,6 +108,19 @@ fun AppNav(
                 AlarmsScreen(alarms = alarms, onSave = { alarmsVm.save(it) }, onDelete = { alarmsVm.delete(it) })
             }
             composable("diary") { DiaryScreen(diaryVm) }
+            composable("coach") { CoachScreen(coachVm) }
+            composable("settings") { SettingsScreen(settingsVm) }
+            composable("taskhistory/{activityId}") { backStackEntry ->
+                val activityId = backStackEntry.arguments?.getString("activityId")?.toLongOrNull() ?: 0L
+                val historyVm: TaskHistoryViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                    factory = object : androidx.lifecycle.ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
+                            TaskHistoryViewModel(db, activityId) as T
+                    }
+                )
+                TaskHistoryScreen(historyVm, onBack = { nav.popBackStack() })
+            }
             composable("tasks") { TasksScreen(taskVm) }
             composable("habits") { HabitsScreen(habitVm) }
             composable("goals") { GoalsScreen(goalVm) }

@@ -1,28 +1,20 @@
-# Gradle
 .gradle/
 build/
 **/build/
-
-# Android local configuration
 local.properties
-# IDE
-.idea/
 *.iml
-# Secrets and credentials
-.env
-.env.*
-secrets.properties
-*.jks
-*.keystore
-# Node.js
-node_modules/
-# Development backups
+.idea/
+.vscode/
 _backup_*/
-**/_backup_*/
-# Personal image
-FB_IMG_1743920823475.jpg
-# Operating system
-.DS_Store
-Thumbs.db
-# Temporary source backups
+
+# Local memory dumps
+*.hprof
+java_pid*.hprof
+
+# Source backup files
+*.bak
 *.bak_*
+*.backup
+
+# Project backups
+_backup_*/
