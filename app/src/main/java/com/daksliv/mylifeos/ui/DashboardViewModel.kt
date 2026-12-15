@@ -8,6 +8,11 @@ import com.daksliv.mylifeos.data.repository.PlanningRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.daksliv.mylifeos.reminders.ReminderScheduler
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
@@ -29,6 +34,9 @@ class DashboardViewModel(
         SharingStarted.WhileSubscribed(5000), emptyList())
     val categories = repo.categories().stateIn(viewModelScope,
         SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _upcomingActivities = MutableStateFlow<List<ScheduledActivity>>(emptyList())
+    val upcomingActivities: StateFlow<List<ScheduledActivity>> = _upcomingActivities.asStateFlow()
 
     val activities: StateFlow<List<ScheduledActivity>> = _selectedDate
         .flatMapLatest { repo.activitiesForDate(it) }
@@ -72,5 +80,24 @@ class DashboardViewModel(
 
     fun delete(a: ScheduledActivity) {
         viewModelScope.launch { repo.deleteActivity(a) }
+    }
+
+    fun refreshUpcoming() {
+        viewModelScope.launch {
+            try {
+                val iso = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                val today = iso.format(Date())
+                val weekEnd = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 7) }
+                val weekEndIso = iso.format(weekEnd.time)
+                val all = repo.upcomingActivities(today, weekEndIso)
+                val nowMs = System.currentTimeMillis()
+                val filtered = all
+                    .filter { it.status == "PENDING" }
+                    .filter { ReminderScheduler.dateMinutesToMillis(it.date, it.startMinutes) > nowMs - 3600000L }
+                    .sortedBy { ReminderScheduler.dateMinutesToMillis(it.date, it.startMinutes) }
+                    .take(3)
+                _upcomingActivities.value = filtered
+            } catch (e: Exception) { }
+        }
     }
 }

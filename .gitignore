@@ -18,3 +18,13 @@ java_pid*.hprof
 
 # Project backups
 _backup_*/
+# Heap dumps from Gradle/JVM crashes
+# Build artifacts
+app/build/
+# Local config
+# Backup folders from the dev session
+# Screenshots and one-off dev scripts
+*.png
+*.jpg
+*.ps1
+README.md

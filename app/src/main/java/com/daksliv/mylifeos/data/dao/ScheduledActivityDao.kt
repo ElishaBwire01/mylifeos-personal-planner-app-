@@ -38,4 +38,6 @@ interface ScheduledActivityDao {
 
     @Query("UPDATE scheduled_activity SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: String)
+    @Query("SELECT * FROM scheduled_activity WHERE date BETWEEN :from AND :to ORDER BY date, startMinutes")
+    suspend fun getForDateRange(from: String, to: String): List<ScheduledActivity>
 }

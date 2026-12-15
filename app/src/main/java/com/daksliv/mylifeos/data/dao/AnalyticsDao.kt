@@ -57,6 +57,10 @@ interface AnalyticsDao {
     suspend fun countProjectsTotal(): Int
     @Query("SELECT * FROM scheduled_activity WHERE date >= :fromDate AND startedAtMillis > 0 ORDER BY startedAtMillis DESC")
     suspend fun getRecentActivities(fromDate: String): List<com.daksliv.mylifeos.data.entities.ScheduledActivity>
+    @Query("SELECT COUNT(*) FROM scheduled_activity WHERE date BETWEEN :from AND :to AND status = :status")
+    suspend fun countActivitiesByStatusInRange(from: String, to: String, status: String): Int
+    @Query("SELECT COUNT(DISTINCT date) FROM scheduled_activity WHERE date BETWEEN :from AND :to AND status = 'COMPLETED'")
+    suspend fun countActiveDaysInRange(from: String, to: String): Int
 }
 
 data class CategoryCount(val categoryId: Long, val cnt: Int)

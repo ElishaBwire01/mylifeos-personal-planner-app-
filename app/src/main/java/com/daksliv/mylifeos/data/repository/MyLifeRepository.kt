@@ -16,6 +16,9 @@ class MyLifeRepository(private val db: AppDatabase, private val appContext: Cont
     fun projects(): Flow<List<Project>> = db.projectDao().observeActive()
     fun goals(): Flow<List<Goal>> = db.goalDao().observeActive()
 
+    suspend fun upcomingActivities(from: String, to: String): List<ScheduledActivity> =
+        db.scheduledActivityDao().getForDateRange(from, to)
+
     fun activitiesForDate(date: String): Flow<List<ScheduledActivity>> =
         db.scheduledActivityDao().observeForDate(date)
 

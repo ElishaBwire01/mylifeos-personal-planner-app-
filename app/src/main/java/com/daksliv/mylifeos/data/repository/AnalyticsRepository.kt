@@ -90,4 +90,75 @@ class AnalyticsRepository(private val db: AppDatabase) {
             totalTracked = withStart.size
         )
     }
+    suspend fun monthlyStats(): com.daksliv.mylifeos.ui.analytics.MonthlySnapshot {
+        val cal = Calendar.getInstance()
+        val monthStart = cal.apply { set(Calendar.DAY_OF_MONTH, 1) }.time
+        val monthStartIso = iso.format(monthStart)
+        val monthEndIso = iso.format(Date())
+        val monthInt = cal.get(Calendar.MONTH)
+
+        val all = db.analyticsDao().activitiesInRange(monthStartIso, monthEndIso)
+        val total = all.size
+        val completed = all.count { it.status == "COMPLETED" }
+        val rate = if (total == 0) 0f else completed.toFloat() / total.toFloat()
+        val activeDays = db.analyticsDao().countActiveDaysInRange(monthStartIso, monthEndIso)
+        val topCats = topCategories(monthStartIso, monthEndIso, 3)
+
+        return com.daksliv.mylifeos.ui.analytics.MonthlySnapshot(
+            monthLabel = iso.format(monthStart).take(7) + " (" + activeDays.toString() + " active days, " + completed.toString() + " of " + total.toString() + " done)",
+            totalActivities = total,
+            totalCompleted = completed,
+            completionRate = rate,
+            topCategories = topCats
+        )
+    }
+    suspend fun weeklyDelayTrend(): List<com.daksliv.mylifeos.ui.analytics.WeeklyDelay> {
+        val now = System.currentTimeMillis()
+        val weekMillis = 7L * 24L * 60L * 60L * 1000L
+        val result = mutableListOf<com.daksliv.mylifeos.ui.analytics.WeeklyDelay>()
+        val cal = Calendar.getInstance()
+        for (i in 3 downTo 0) {
+            val weekEnd = now - i * weekMillis
+            val weekStart = weekEnd - weekMillis
+            val startIso = iso.format(Date(weekStart))
+            val endIso = iso.format(Date(weekEnd))
+            val acts = try {
+                db.analyticsDao().getRecentActivities(startIso)
+                    .filter { it.startedAtMillis in weekStart..weekEnd }
+            } catch (e: Exception) { emptyList() }
+            val delays = acts.map { act ->
+                val sched = ReminderScheduler.dateMinutesToMillis(act.date, act.startMinutes)
+                ((act.startedAtMillis - sched) / 60000L).toInt()
+            }
+            val avg = if (delays.isEmpty()) 0 else delays.average().toInt()
+            val label = if (i == 0) "This wk" else "Wk -" + i.toString()
+            result.add(com.daksliv.mylifeos.ui.analytics.WeeklyDelay(
+                weekLabel = label,
+                avgDelayMinutes = avg,
+                count = acts.size
+            ))
+        }
+        return result
+    }
+    suspend fun problemCategories(): List<com.daksliv.mylifeos.ui.analytics.CategoryProblem> {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -30)
+        val fromIso = iso.format(cal.time)
+        val toIso = iso.format(Date())
+        val all = try { db.analyticsDao().activitiesInRange(fromIso, toIso) } catch (e: Exception) { emptyList() }
+        if (all.isEmpty()) return emptyList()
+        val byCat = all.groupBy { it.categoryId }
+        val cats = db.categoryDao().getAllOnce().associateBy { it.id }
+        return byCat.map { (catId, acts) ->
+            val skipped = acts.count { it.status == "SKIPPED" }
+            val total = acts.size
+            com.daksliv.mylifeos.ui.analytics.CategoryProblem(
+                categoryId = catId,
+                categoryName = cats[catId]?.name ?: "Unknown",
+                skippedCount = skipped,
+                totalCount = total,
+                skipRate = if (total == 0) 0f else skipped.toFloat() / total.toFloat()
+            )
+        }.filter { it.skippedCount > 0 }.sortedByDescending { it.skippedCount }.take(5)
+    }
 }

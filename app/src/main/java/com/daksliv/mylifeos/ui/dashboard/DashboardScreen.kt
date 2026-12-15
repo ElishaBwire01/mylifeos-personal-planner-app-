@@ -19,6 +19,10 @@ import com.daksliv.mylifeos.ui.DashboardViewModel
 import com.daksliv.mylifeos.ui.planner.ActivityEditorDialog
 import java.text.SimpleDateFormat
 import java.util.*
+import com.daksliv.mylifeos.reminders.ReminderScheduler
+import com.daksliv.mylifeos.util.Countdown
+import com.daksliv.mylifeos.util.CountdownEngine
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(vm: DashboardViewModel) {
@@ -26,6 +30,23 @@ fun DashboardScreen(vm: DashboardViewModel) {
     val activities by vm.activities.collectAsState()
     val planResult by vm.planResult.collectAsState()
     val categories by vm.categories.collectAsState()
+
+    val upcoming by vm.upcomingActivities.collectAsState()
+    var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            vm.refreshUpcoming()
+            delay(30000L)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowTick = System.currentTimeMillis()
+        }
+    }
 
     var editing by remember { mutableStateOf<ScheduledActivity?>(null) }
     var statusPicker by remember { mutableStateOf<ScheduledActivity?>(null) }
@@ -102,6 +123,18 @@ val today = displayFmt.format(selectedDateObj)
                 }
             }
         } else {
+            if (upcoming.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("Upcoming", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                upcoming.forEach { a ->
+                    val millis = ReminderScheduler.dateMinutesToMillis(a.date, a.startMinutes)
+                    val cd = CountdownEngine.until(millis, nowTick)
+                    UpcomingCard(a, cd)
+                }
+            }
+
             val timelineLabel = if (isToday) "Today's timeline" else "Timeline for " + displayFmt.format(selectedDateObj)
             Text(timelineLabel, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
@@ -211,4 +244,26 @@ private fun StatusOption(label: String, value: String, current: String, onPick: 
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
     }
+}
+
+@Composable
+private fun UpcomingCard(a: ScheduledActivity, cd: Countdown) {
+    val accent = if (cd.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(a.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(scheduledLabel(a), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            }
+            Text(cd.formatted(), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, color = accent)
+        }
+    }
+}
+
+private fun scheduledLabel(a: ScheduledActivity): String {
+    val fmt = SimpleDateFormat("EEE d MMM, h:mm a", Locale.getDefault())
+    val millis = ReminderScheduler.dateMinutesToMillis(a.date, a.startMinutes)
+    return fmt.format(Date(millis))
 }

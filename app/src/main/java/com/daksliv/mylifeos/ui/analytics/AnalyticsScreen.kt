@@ -24,6 +24,9 @@ fun AnalyticsScreen(vm: AnalyticsViewModel) {
     val categories by vm.categories.collectAsState()
     val loading by vm.loading.collectAsState()
     val stats by vm.stats.collectAsState()
+    val monthly by vm.monthly.collectAsState()
+    val weeklyTrend by vm.weeklyTrend.collectAsState()
+    val problemCats by vm.problemCats.collectAsState()
 
     var tab by remember { mutableStateOf(0) }
 
@@ -44,6 +47,7 @@ fun AnalyticsScreen(vm: AnalyticsViewModel) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Daily") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Weekly") })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Discipline") })
+            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("Monthly") })
         }
 
         Spacer(Modifier.height(12.dp))
@@ -57,7 +61,8 @@ fun AnalyticsScreen(vm: AnalyticsViewModel) {
             when (tab) {
                 0 -> DailyTab(daily)
                 1 -> WeeklyTab(weekly, categories)
-                2 -> DisciplineTab(stats)
+                2 -> DisciplineTab(stats, weeklyTrend, problemCats)
+                3 -> MonthlyTab(monthly)
             }
         }
     }
@@ -165,11 +170,111 @@ private fun WeeklyTab(days: List<DailySnapshot>, categories: List<CategoryStat>)
     }
 }
 @Composable
-private fun DisciplineTab(s: DisciplineStats) {
+private fun DisciplineTab(s: DisciplineStats, trend: List<WeeklyDelay>, problems: List<CategoryProblem>) {
     StatRow("Tracked activities (30 days)", s.totalTracked.toString())
     StatRow("Average response delay", if (s.averageDelayMinutes == 0) "0 min" else "${s.averageDelayMinutes} min")
     CompletionBar("On-time response rate", s.onTimePercent / 100f)
     Spacer(Modifier.height(8.dp))
     StatRow("Missed today (still pending)", s.missedToday.toString())
     StatRow("Skipped this week", s.skippedThisWeek.toString())
+
+    Spacer(Modifier.height(16.dp))
+    Text("Response delay trend (4 weeks)",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold)
+
+    val hasData = trend.any { it.count > 0 }
+    if (!hasData) {
+        Spacer(Modifier.height(6.dp))
+        Text("No tracked responses in the last 4 weeks yet.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    } else {
+        Spacer(Modifier.height(8.dp))
+        val maxDelay = trend.maxOf { it.avgDelayMinutes }.coerceAtLeast(1)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            trend.forEachIndexed { idx, w ->
+                val improving = idx > 0 && w.avgDelayMinutes <= trend[idx - 1].avgDelayMinutes
+                val barColor = if (w.avgDelayMinutes == 0) MaterialTheme.colorScheme.surfaceVariant
+                    else if (improving) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error
+                val fraction = w.avgDelayMinutes.toFloat() / maxDelay.toFloat()
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Text(w.avgDelayMinutes.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.7f)
+                            .fillMaxHeight(fraction.coerceAtLeast(0.05f))
+                            .background(barColor, MaterialTheme.shapes.small)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(w.weekLabel, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        val totalCount = trend.sumOf { it.count }
+        Text("Based on " + totalCount.toString() + " tracked activities - green = improving, red = worse",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text("Problem areas (last 30 days)",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold)
+
+    if (problems.isEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        Text("No skipped activities in the last 30 days.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    } else {
+        Spacer(Modifier.height(8.dp))
+        problems.forEach { p ->
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(p.categoryName, style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(p.skippedCount.toString() + " skipped / " + p.totalCount.toString() + " total",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    }
+                    Text((p.skipRate * 100).toInt().toString() + "%",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun MonthlyTab(s: MonthlySnapshot) {
+    StatRow("Month", s.monthLabel)
+    StatRow("Activities planned", s.totalActivities.toString())
+    StatRow("Completed", s.totalCompleted.toString())
+    CompletionBar("Completion rate", s.completionRate)
+    if (s.topCategories.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        Text("Top categories this month",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        s.topCategories.forEach { c ->
+            StatRow(c.categoryName, c.count.toString())
+        }
+    }
 }

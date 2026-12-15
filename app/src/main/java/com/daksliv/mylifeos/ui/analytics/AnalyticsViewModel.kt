@@ -26,6 +26,15 @@ class AnalyticsViewModel(private val repo: AnalyticsRepository) : ViewModel() {
 
     private val _stats = MutableStateFlow(DisciplineStats())
     val stats: StateFlow<DisciplineStats> = _stats.asStateFlow()
+
+    private val _monthly = MutableStateFlow(MonthlySnapshot())
+    val monthly: StateFlow<MonthlySnapshot> = _monthly.asStateFlow()
+
+    private val _weeklyTrend = MutableStateFlow<List<WeeklyDelay>>(emptyList())
+    val weeklyTrend: StateFlow<List<WeeklyDelay>> = _weeklyTrend.asStateFlow()
+
+    private val _problemCats = MutableStateFlow<List<CategoryProblem>>(emptyList())
+    val problemCats: StateFlow<List<CategoryProblem>> = _problemCats.asStateFlow()
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
@@ -40,6 +49,9 @@ class AnalyticsViewModel(private val repo: AnalyticsRepository) : ViewModel() {
                 _weekly.value = repo.last7Days()
                 _categories.value = repo.topCategories(today, today)
                 _stats.value = repo.disciplineStats()
+                _monthly.value = repo.monthlyStats()
+                _weeklyTrend.value = repo.weeklyDelayTrend()
+                _problemCats.value = repo.problemCategories()
             } catch (_: Exception) { }
             _loading.value = false
         }

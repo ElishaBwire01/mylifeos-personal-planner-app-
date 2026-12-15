@@ -41,3 +41,15 @@ data class DisciplineStats(
     val skippedThisWeek: Int = 0,
     val totalTracked: Int = 0
 )
+data class WeeklyDelay(
+    val weekLabel: String = "",
+    val avgDelayMinutes: Int = 0,
+    val count: Int = 0
+)
+data class CategoryProblem(
+    val categoryId: Long = 0,
+    val categoryName: String = "",
+    val skippedCount: Int = 0,
+    val totalCount: Int = 0,
+    val skipRate: Float = 0f
+)
