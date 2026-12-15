@@ -34,6 +34,7 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
     val selectedDateTop by vm.selectedDate.collectAsState()
     val todayIsoTop = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date()) }
     val isPast = selectedDateTop < todayIsoTop
+    val isFuture = selectedDateTop > todayIsoTop
 
     Scaffold(
         floatingActionButton = {
@@ -91,7 +92,7 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(activities, key = { it.id }) { a ->
-                        MyDayCard(a, vm, onEdit = { editing = a }, onOpenHistory = { onOpenHistory(a.id) }, readOnly = isPast)
+                        MyDayCard(a, vm, onEdit = { editing = a }, onOpenHistory = { onOpenHistory(a.id) }, readOnly = isPast, canCheckIn = !isFuture)
                     }
                 }
             }
@@ -121,7 +122,7 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
 }
 
 @Composable
-private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -> Unit, onOpenHistory: () -> Unit = {}, readOnly: Boolean = false) {
+private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -> Unit, onOpenHistory: () -> Unit = {}, readOnly: Boolean = false, canCheckIn: Boolean = true) {
     Card(modifier = Modifier.fillMaxWidth().clickable { onOpenHistory() }) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,15 +140,18 @@ private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -
                 }
             }
             Spacer(Modifier.height(6.dp))
-            if (!readOnly) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusButton("Done", a.status == "COMPLETED") { vm.setStatus(a.id, "COMPLETED") }
-                StatusButton("Partial", a.status == "PARTIAL") { vm.setStatus(a.id, "PARTIAL") }
-                StatusButton("Skip", a.status == "SKIPPED") { vm.setStatus(a.id, "SKIPPED") }
-                StatusButton("Pending", a.status == "PENDING") { vm.setStatus(a.id, "PENDING") }
-            }
-            } else {
+                        if (!readOnly && canCheckIn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusButton("Done", a.status == "COMPLETED") { vm.setStatus(a.id, "COMPLETED") }
+                    StatusButton("Partial", a.status == "PARTIAL") { vm.setStatus(a.id, "PARTIAL") }
+                    StatusButton("Skip", a.status == "SKIPPED") { vm.setStatus(a.id, "SKIPPED") }
+                    StatusButton("Pending", a.status == "PENDING") { vm.setStatus(a.id, "PENDING") }
+                }
+            } else if (readOnly) {
                 Text("View only - past day", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+            } else {
+                Text("Not due yet - cannot check in", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
         }
