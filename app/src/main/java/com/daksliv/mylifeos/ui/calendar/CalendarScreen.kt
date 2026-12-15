@@ -24,6 +24,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.daksliv.mylifeos.reminders.ReminderScheduler
+import com.daksliv.mylifeos.util.CountdownEngine
+import kotlinx.coroutines.delay
 
 private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
@@ -31,6 +34,14 @@ private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 @Composable
 fun CalendarScreen(vm: CalendarViewModel) {
     LaunchedEffect(Unit) { vm.ensureMaterialized() }
+
+    var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowTick = System.currentTimeMillis()
+        }
+    }
 
     val month by vm.visibleMonth.collectAsState()
     val selectedDate by vm.selectedDate.collectAsState()
@@ -159,8 +170,15 @@ fun CalendarScreen(vm: CalendarViewModel) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                if (item.isActivity) item.activity?.let { editingActivity = it }
-                                else { item.event?.let { editing = it; showEditor = true } }
+                                val todayIsoLocal = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+                                val isPastDay = item.date < todayIsoLocal
+                                if (isPastDay) {
+                                    // Past day - read only, no editor
+                                } else if (item.isActivity) {
+                                    item.activity?.let { editingActivity = it }
+                                } else {
+                                    item.event?.let { editing = it; showEditor = true }
+                                }
                             }
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -181,6 +199,20 @@ fun CalendarScreen(vm: CalendarViewModel) {
                                     } else if (item.location.isNotBlank()) {
                                         Text(item.location, style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                    }
+                                }
+                                if (item.isActivity) {
+                                    val todayIsoLocal = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                                    if (item.date < todayIsoLocal) {
+                                        val daysAgo = ((SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(todayIsoLocal)?.time ?: 0L) - (SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(item.date)?.time ?: 0L)) / (24L * 60L * 60L * 1000L)
+                                        Text(CountdownEngine.until(0L).pastDayLabel(daysAgo), style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                    } else {
+                                        val millisItem = ReminderScheduler.dateMinutesToMillis(item.date, item.startMinutes)
+                                        val cdItem = CountdownEngine.until(millisItem, nowTick)
+                                        val accent = if (cdItem.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                        Text(cdItem.formatted(), style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold, color = accent)
                                     }
                                 }
                             }

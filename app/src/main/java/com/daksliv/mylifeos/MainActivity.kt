@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
         CoroutineScope(Dispatchers.IO).launch {
             repo.ensureSeeded()
+            repo.autoMissPastPending()
             seedWeeklyProgramme(db)
         }
 
@@ -142,6 +143,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-check for past-day pending activities
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try { repo.autoMissPastPending() } catch (e: Exception) { }
         }
     }
 

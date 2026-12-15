@@ -31,10 +31,16 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
     var showAdd by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ScheduledActivity?>(null) }
 
+    val selectedDateTop by vm.selectedDate.collectAsState()
+    val todayIsoTop = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date()) }
+    val isPast = selectedDateTop < todayIsoTop
+
     Scaffold(
         floatingActionButton = {
+            if (!isPast) {
             FloatingActionButton(onClick = { showAdd = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add activity")
+            }
             }
         }
     ) { padding ->
@@ -56,9 +62,14 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (isToday) "Today" else displayFmt.format(selectedDateObj),
                         style = MaterialTheme.typography.headlineSmall)
-                    Text(if (isToday) displayFmt.format(selectedDateObj) else "Planning ahead",
+                    val subtitleText = when {
+                        isToday -> displayFmt.format(selectedDateObj)
+                        isPast -> "Past day - read only"
+                        else -> "Planning ahead"
+                    }
+                    Text(subtitleText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+                        color = if (isPast) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
                 }
                 IconButton(onClick = {
                     val c = Calendar.getInstance().apply { time = selectedDateObj; add(Calendar.DAY_OF_YEAR, 1) }
@@ -80,7 +91,7 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(activities, key = { it.id }) { a ->
-                        MyDayCard(a, vm, onEdit = { editing = a }, onOpenHistory = { onOpenHistory(a.id) })
+                        MyDayCard(a, vm, onEdit = { editing = a }, onOpenHistory = { onOpenHistory(a.id) }, readOnly = isPast)
                     }
                 }
             }
@@ -110,7 +121,7 @@ fun MyDayScreen(vm: DashboardViewModel, onOpenHistory: (Long) -> Unit = {}) {
 }
 
 @Composable
-private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -> Unit, onOpenHistory: () -> Unit = {}) {
+private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -> Unit, onOpenHistory: () -> Unit = {}, readOnly: Boolean = false) {
     Card(modifier = Modifier.fillMaxWidth().clickable { onOpenHistory() }) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,11 +139,16 @@ private fun MyDayCard(a: ScheduledActivity, vm: DashboardViewModel, onEdit: () -
                 }
             }
             Spacer(Modifier.height(6.dp))
+            if (!readOnly) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusButton("Done", a.status == "COMPLETED") { vm.setStatus(a.id, "COMPLETED") }
                 StatusButton("Partial", a.status == "PARTIAL") { vm.setStatus(a.id, "PARTIAL") }
                 StatusButton("Skip", a.status == "SKIPPED") { vm.setStatus(a.id, "SKIPPED") }
                 StatusButton("Pending", a.status == "PENDING") { vm.setStatus(a.id, "PENDING") }
+            }
+            } else {
+                Text("View only - past day", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
         }
     }

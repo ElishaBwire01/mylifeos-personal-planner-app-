@@ -15,6 +15,10 @@ import com.daksliv.mylifeos.data.entities.Habit
 import com.daksliv.mylifeos.data.entities.Project
 import com.daksliv.mylifeos.data.entities.ScheduledActivity
 import com.daksliv.mylifeos.data.entities.Task
+import androidx.compose.runtime.*
+import com.daksliv.mylifeos.reminders.ReminderScheduler
+import com.daksliv.mylifeos.util.CountdownEngine
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +133,14 @@ fun ProjectsDetailSheet(items: List<Project>, onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayActivitiesDetailSheet(items: List<ScheduledActivity>, onDismiss: () -> Unit) {
+    var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowTick = System.currentTimeMillis()
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Activities today (" + items.size + ")", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -139,10 +151,17 @@ fun TodayActivitiesDetailSheet(items: List<ScheduledActivity>, onDismiss: () -> 
                 LazyColumn(modifier = Modifier.heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(items) { a ->
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(a.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                Text("Time: " + formatMin(a.startMinutes) + " - " + formatMin(a.endMinutes), style = MaterialTheme.typography.labelSmall)
-                                Text("Status: " + a.status, style = MaterialTheme.typography.labelSmall)
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(a.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    Text("Time: " + formatMin(a.startMinutes) + " - " + formatMin(a.endMinutes), style = MaterialTheme.typography.labelSmall)
+                                    Text("Status: " + a.status, style = MaterialTheme.typography.labelSmall)
+                                }
+                                val millis = ReminderScheduler.dateMinutesToMillis(a.date, a.startMinutes)
+                                val cd = CountdownEngine.until(millis, nowTick)
+                                val accent = if (cd.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                Text(cd.formatted(), style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold, color = accent)
                             }
                         }
                     }

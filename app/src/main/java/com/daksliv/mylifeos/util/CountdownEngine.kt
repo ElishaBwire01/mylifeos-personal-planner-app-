@@ -7,20 +7,34 @@ data class Countdown(
     val seconds: Long,
     val overdue: Boolean
 ) {
-    fun formatted(): String = if (overdue) {
-        val parts = mutableListOf<String>()
-        if (days > 0) parts.add(days.toString() + "d")
-        if (hours > 0) parts.add(hours.toString() + "h")
-        if (minutes > 0 && days == 0L) parts.add(minutes.toString() + "m")
-        if (days == 0L && hours == 0L) parts.add(seconds.toString() + "s")
-        "Overdue " + (if (parts.isEmpty()) "0s" else parts.joinToString(" "))
-    } else {
-        val parts = mutableListOf<String>()
-        if (days > 0) parts.add(days.toString() + "d")
-        if (hours > 0 && days < 30) parts.add(hours.toString() + "h")
-        if (minutes > 0 && days == 0L) parts.add(minutes.toString() + "m")
-        if (days == 0L && hours == 0L) parts.add(seconds.toString() + "s")
-        if (parts.isEmpty()) "Due now" else parts.joinToString(" ")
+    fun formatted(secondsThresholdMillis: Long = 3600000L): String {
+        val totalSeconds = days * 86400L + hours * 3600L + minutes * 60L + seconds
+        val showSeconds = totalSeconds * 1000L <= secondsThresholdMillis
+        return if (overdue) {
+            val parts = mutableListOf<String>()
+            if (days > 0) parts.add(days.toString() + "d")
+            if (hours > 0 && days == 0L) parts.add(hours.toString() + "h")
+            if (minutes > 0 && days == 0L && hours == 0L) parts.add(minutes.toString() + "m")
+            if (showSeconds || parts.isEmpty()) parts.add(seconds.toString() + "s")
+            "Overdue " + parts.joinToString(" ")
+        } else {
+            val parts = mutableListOf<String>()
+            if (days > 0) parts.add(days.toString() + "d")
+            if (hours > 0 && days < 30) parts.add(hours.toString() + "h")
+            if (minutes > 0 && days == 0L) parts.add(minutes.toString() + "m")
+            if (showSeconds || parts.isEmpty()) parts.add(seconds.toString() + "s")
+            if (parts.isEmpty()) "Due now" else parts.joinToString(" ")
+        }
+    }
+
+    fun pastDayLabel(daysAgo: Long): String {
+        return when {
+            daysAgo <= 0L -> "Today"
+            daysAgo == 1L -> "Past - yesterday"
+            daysAgo < 30L -> "Past - " + daysAgo + "d ago"
+            daysAgo < 365L -> "Past - " + (daysAgo / 30L) + "mo ago"
+            else -> "Past - " + (daysAgo / 365L) + "y ago"
+        }
     }
 }
 

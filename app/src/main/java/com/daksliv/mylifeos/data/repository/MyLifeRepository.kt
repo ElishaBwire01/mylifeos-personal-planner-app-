@@ -90,6 +90,43 @@ class MyLifeRepository(private val db: AppDatabase, private val appContext: Cont
         db.goalDao().insertAll(goals)
     }
 
+    suspend fun autoMissPastPending() {
+        try {
+            val iso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            val today = iso.format(java.util.Date())
+            val yesterday = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.DAY_OF_YEAR, -1)
+            }
+            val cutoff = iso.format(yesterday.time)
+            val today_ = today
+            val yesterday_ = cutoff
+            val dao = db.scheduledActivityDao()
+            val c = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.DAY_OF_YEAR, -30)
+            }
+            val fromIso = iso.format(c.time)
+            val old = dao.getForDateRange(fromIso, yesterday_)
+            val now = System.currentTimeMillis()
+            for (a in old) {
+                if (a.status == "PENDING" || a.status == "PARTIAL") {
+                    val updated = a.copy(status = "MISSED", completedAtMillis = now)
+                    dao.update(updated)
+                    try {
+                        db.activityLogDao().insert(
+                            com.daksliv.mylifeos.data.entities.ActivityLog(
+                                activityId = a.id,
+                                fromStatus = a.status,
+                                toStatus = "MISSED",
+                                atMillis = now,
+                                note = "Auto-marked missed on launch"
+                            )
+                        )
+                    } catch (e: Exception) { }
+                }
+            }
+        } catch (e: Exception) { }
+    }
+
     companion object {
         fun todayIso(): String =
             SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
